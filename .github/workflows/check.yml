@@ -87,6 +87,8 @@ jobs:
           print(f"sha256={p['sha256']}")
           print(f"file={p['instance_file']}")
           PY
+      # Read-only here (GitHub does not let pull_request_target write caches); warm-cache.yml
+      # fills it from the default branch. The sha256 is checked after restore either way.
       - name: Restore the cached instance
         uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
         with:

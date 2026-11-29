@@ -68,7 +68,7 @@ On every PR, the `check` workflow (always the copy on the default branch, never 
 - **submission-shape**: lists the PR's changed files through the GitHub API and fails unless the PR
   adds exactly one file matching the name above, for a known problem, named after the PR author.
 - **tsp-check**: downloads the instance from its official URL (verified against the sha256 in
-  `problems/<id>/problem.json`, cached between runs), fetches the submitted file as data, checks
+  `problems/<id>/problem.json`, cached between runs by `warm-cache.yml`), fetches the submitted file as data, checks
   that it is a permutation of 1..n (at most 50 MB uncompressed), computes the exact integer length
   with the source's distance function, and reports
   `{problem, n, length, record, bound, gap, beats_record}` as the check's summary and as an

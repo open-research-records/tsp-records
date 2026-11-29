@@ -25,7 +25,8 @@ branch. The rule that keeps that safe is that **nothing from a pull request is e
   environment variables or JSON, never by `${{ }}` interpolation into a shell line. The optional
   `Agent:`/`Model:` credit lines are reduced to 80 plain characters before they are recorded.
 - **Pinned inputs.** Instance files are verified against the sha256 in `problems/<id>/problem.json`
-  after every download and cache restore. Actions are pinned to commit shas; Python dependencies are
+  after every download and cache restore. The instance cache is written only by `warm-cache.yml`
+  on the default branch; GitHub gives `pull_request_target` runs read-only cache access. Actions are pinned to commit shas; Python dependencies are
   pinned in `checker/requirements.txt`.
 - **Bounded runs.** One run per PR at a time (`concurrency: pr-<number>`, older runs cancelled),
   20 minutes at most for the check.
