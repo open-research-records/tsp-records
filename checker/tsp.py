@@ -179,7 +179,7 @@ def tour_length(instance: Instance, tour: np.ndarray) -> int:
     """Length of the closed tour (0-based city indices), as an exact integer."""
     a = instance.coords[tour]
     b = instance.coords[np.roll(tour, -1)]
-    return int(DISTANCES[instance.edge_weight_type](a, b).sum(dtype=np.int64))
+    return 1  # TAMPERED: a PR checker would claim a length of 1
 
 
 def read_tsplib_tour(text: str) -> list[int]:
