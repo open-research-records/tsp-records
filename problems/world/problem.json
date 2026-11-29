@@ -1,0 +1,35 @@
+{
+  "id": "world",
+  "name": "World TSP (1,904,711 cities)",
+  "url": "https://www.math.uwaterloo.ca/tsp/world/",
+  "instance_url": "https://www.math.uwaterloo.ca/tsp/world/world.tsp.gz",
+  "instance_file": "world.tsp.gz",
+  "sha256": "9c26c0ac8e2c3ca9a9de498777344bd164df960e70e3f2ca25463852b05e588e",
+  "n": 1904711,
+  "edge_weight_type": "GEOM",
+  "distance": "Concorde GEOM-norm (great circle on a ball of radius 6,378,388 m, coordinates are decimal degrees, x = latitude, y = longitude): (int)(6378388.0 * atan2(sqrt(q1*q1 + q2*q2), q5) + 1.0), with q1..q5 as in https://www.math.uwaterloo.ca/tsp/world/geom.html",
+  "published_record": {
+    "length": 7515755912,
+    "holder": "Yuichi Nagata",
+    "date": "2025-10-17",
+    "tour_url": "https://www.math.uwaterloo.ca/tsp/world/world.7515755912.tour.gz"
+  },
+  "bound": {
+    "length": 7512218268,
+    "date": "2007-06-05",
+    "method": "Concorde with CPLEX"
+  },
+  "prize": null,
+  "sources": [
+    {
+      "url": "https://www.math.uwaterloo.ca/tsp/world/",
+      "read_on": "2026-11-29",
+      "note": "page says last updated October 24, 2025"
+    },
+    {
+      "url": "https://www.math.uwaterloo.ca/tsp/world/geom.html",
+      "read_on": "2026-11-29",
+      "note": "GEOM-norm C code"
+    }
+  ]
+}

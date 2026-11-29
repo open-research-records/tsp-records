@@ -1,0 +1,202 @@
+# Checks a submitted tour. Security model: SECURITY.md.
+#
+# pull_request_target runs THIS file and the checker from the default branch, never from the PR.
+# The PR's one submission file is fetched as a blob through the API and only ever read as data.
+name: check
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  shape:
+    name: submission-shape
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      ok: ${{ steps.judge.outputs.ok }}
+      problem: ${{ steps.judge.outputs.problem }}
+      blob_sha: ${{ steps.judge.outputs.blob_sha }}
+      verdict: ${{ steps.judge.outputs.verdict }}
+    steps:
+      - name: Check out the default branch (not the PR)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: List the PR's changed files through the API
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh api --paginate --slurp "repos/$REPO/pulls/$PR/files" > "$RUNNER_TEMP/files.json"
+      - name: Judge the shape
+        id: judge
+        env:
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: python3 -m checker.shape --files "$RUNNER_TEMP/files.json" --author "$AUTHOR" --problems problems
+      - name: Fail unless the PR adds exactly one submission file
+        if: steps.judge.outputs.ok != 'true'
+        run: |
+          echo "::error title=submission-shape::A submission PR adds exactly one new file submissions/<problem-id>/<github-login>-<yyyymmdd>.tour.gz and changes nothing else. See the PR comment."
+          exit 1
+
+  check:
+    name: tsp-check
+    needs: shape
+    # Runs whenever the PR contains one submission file, even if the PR also changes other
+    # files (that still fails submission-shape): the result then shows that the default-branch
+    # checker, not the PR's, did the measuring.
+    if: always() && needs.shape.outputs.blob_sha != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      record: ${{ steps.report.outputs.record }}
+      valid: ${{ steps.report.outputs.valid }}
+    env:
+      PROBLEM: ${{ needs.shape.outputs.problem }}
+    steps:
+      - name: Check out the default branch (not the PR)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Install the checker's pinned dependencies
+        run: python -m pip install --disable-pip-version-check --no-input -r checker/requirements.txt
+      - name: Read the problem's instance URL and hash
+        id: problem
+        run: |
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          p = json.load(open(f"problems/{os.environ['PROBLEM']}/problem.json"))
+          print(f"url={p['instance_url']}")
+          print(f"sha256={p['sha256']}")
+          print(f"file={p['instance_file']}")
+          PY
+      - name: Restore the cached instance
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .instances/${{ steps.problem.outputs.sha256 }}
+          key: instance-${{ steps.problem.outputs.sha256 }}
+      - name: Download the instance from its official URL if not cached, and verify its sha256
+        env:
+          URL: ${{ steps.problem.outputs.url }}
+          SHA: ${{ steps.problem.outputs.sha256 }}
+          FILE: ${{ steps.problem.outputs.file }}
+        run: |
+          dir=".instances/$SHA"; mkdir -p "$dir"
+          if [ ! -f "$dir/$FILE" ]; then
+            curl -sSfL --retry 3 --max-time 300 -o "$dir/$FILE" "$URL"
+          fi
+          echo "$SHA  $dir/$FILE" | sha256sum -c -
+          echo "INSTANCE=$dir/$FILE" >> "$GITHUB_ENV"
+      - name: Fetch the submission blob as data (at most 50 MB)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BLOB: ${{ needs.shape.outputs.blob_sha }}
+        run: |
+          curl -sSfL --max-filesize 52428800 --max-time 120 \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw" \
+            -o "$RUNNER_TEMP/submission.tour.gz" "https://api.github.com/repos/$REPO/git/blobs/$BLOB"
+          ls -l "$RUNNER_TEMP/submission.tour.gz"
+      - name: Check the tour
+        id: check
+        run: |
+          set +e
+          python -m checker.check --problem "problems/$PROBLEM" --instance "$INSTANCE" \
+            --tour "$RUNNER_TEMP/submission.tour.gz" --out "$RUNNER_TEMP/result.json"
+          echo "exit=$?" >> "$GITHUB_OUTPUT"
+      - name: Record the result
+        id: report
+        env:
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          CHECKER_COMMIT: ${{ github.sha }}
+        run: python -m checker.report --result "$RUNNER_TEMP/result.json" --out "$RUNNER_TEMP/result-record.json"
+      - name: Upload the result
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: result-${{ github.event.pull_request.head.sha }}
+          path: ${{ runner.temp }}/result-record.json
+          retention-days: 90
+      - name: Fail if the tour is invalid
+        if: steps.check.outputs.exit != '0'
+        run: |
+          echo "::error title=tsp-check::The tour is not valid for this problem. See the summary or the PR comment."
+          exit 1
+
+  comment:
+    name: comment
+    needs: [shape, check]
+    if: always() && needs.shape.result != 'cancelled'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Post or update the result comment
+        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
+        env:
+          VERDICT: ${{ needs.shape.outputs.verdict }}
+          RECORD: ${{ needs.check.outputs.record }}
+          CHECK_RESULT: ${{ needs.check.result }}
+        with:
+          script: |
+            const marker = '<!-- tsp-check -->';
+            const code = (s) => '`' + String(s).replace(/[`\r\n]/g, ' ').slice(0, 200) + '`';
+            const num = (x) => Number(x).toLocaleString('en-US');
+            const verdict = process.env.VERDICT ? JSON.parse(process.env.VERDICT) : null;
+            const record = process.env.RECORD ? JSON.parse(process.env.RECORD) : null;
+            const lines = [marker, '### Tour check', ''];
+            if (!verdict) {
+              lines.push('The shape check did not finish; see the workflow run.');
+            } else if (!verdict.ok) {
+              lines.push('**submission-shape failed:**', '');
+              for (const e of verdict.errors) lines.push('- ' + code(e));
+              lines.push('', 'A submission PR adds exactly one new file `submissions/<problem-id>/<github-login>-<yyyymmdd>.tour.gz` and changes nothing else.');
+            }
+            if (record) {
+              lines.push('');
+              if (record.valid) {
+                lines.push(
+                  '| problem | length | record | lower bound | gap to bound | beats record |',
+                  '|---|---:|---:|---:|---:|---|',
+                  `| ${code(record.problem)} | ${num(record.length)} | ${num(record.record)} | ${num(record.bound)} | ${num(record.gap)} (${record.gap_percent}%) | ${record.beats_record ? '**yes**' : 'no'} |`,
+                );
+                if (record.beats_record) lines.push('', 'This tour is shorter than the current record. A maintainer will review it and update records.json.');
+              } else {
+                lines.push('**The tour is not valid:** ' + code(record.error));
+              }
+              const credit = ['solver ' + code(record.solver)];
+              if (record.agent) credit.push('agent ' + code(record.agent));
+              if (record.model) credit.push('model ' + code(record.model));
+              lines.push('', 'Credit: ' + credit.join(', ') + '.');
+              lines.push('', `Measured by the checker at ${code(record.checker_commit)} on head ${code(record.head_sha)}.`);
+            } else if (verdict && verdict.submission) {
+              lines.push('', 'The tour check did not produce a result (' + code(process.env.CHECK_RESULT) + '); see the workflow run.');
+            }
+            lines.push('', `[Workflow run](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId})`);
+            const body = lines.join('\n');
+            const { owner, repo } = context.repo;
+            const issue_number = context.payload.pull_request.number;
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number, per_page: 100 });
+            const mine = comments.find((c) => c.user && c.user.type === 'Bot' && c.body && c.body.startsWith(marker));
+            if (mine) await github.rest.issues.updateComment({ owner, repo, comment_id: mine.id, body });
+            else await github.rest.issues.createComment({ owner, repo, issue_number, body });

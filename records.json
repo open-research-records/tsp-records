@@ -1,0 +1,16 @@
+{
+  "mona-lisa-100k": {
+    "length": 5757191,
+    "holder": "Yuichi Nagata",
+    "date": "2009-03-17",
+    "where": "published by the Waterloo TSP team",
+    "source": "https://www.math.uwaterloo.ca/tsp/data/ml/monalisa.html"
+  },
+  "world": {
+    "length": 7515755912,
+    "holder": "Yuichi Nagata",
+    "date": "2025-10-17",
+    "where": "published by the Waterloo TSP team",
+    "source": "https://www.math.uwaterloo.ca/tsp/world/"
+  }
+}

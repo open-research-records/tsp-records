@@ -1,0 +1,34 @@
+{
+  "id": "mona-lisa-100k",
+  "name": "Mona Lisa TSP Challenge (100,000 cities)",
+  "url": "https://www.math.uwaterloo.ca/tsp/data/ml/monalisa.html",
+  "instance_url": "https://www.math.uwaterloo.ca/tsp/data/ml/mona-lisa100K.tsp",
+  "instance_file": "mona-lisa100K.tsp",
+  "sha256": "532fefbfb9ad66cc2550bece766fa069acaa8e34ee511ac1949ae101da4d70ad",
+  "n": 100000,
+  "edge_weight_type": "EUC_2D",
+  "distance": "TSPLIB EUC_2D: d(i,j) = nint(sqrt((xi-xj)^2 + (yi-yj)^2)), nint(v) = (int)(v + 0.5); coordinates are integers.",
+  "published_record": {
+    "length": 5757191,
+    "holder": "Yuichi Nagata",
+    "date": "2009-03-17",
+    "tour_url": "https://www.math.uwaterloo.ca/tsp/data/ml/tour/monalisa_5757191.tour"
+  },
+  "bound": {
+    "length": 5757084,
+    "date": "2012-07-27",
+    "method": "Concorde (truncated branch-and-cut)"
+  },
+  "prize": {
+    "text": "$1,000 offered by the Waterloo TSP team to the first person to find a tour shorter than 5,757,191",
+    "url": "https://www.math.uwaterloo.ca/tsp/data/ml/monalisa.html",
+    "offered_by": "University of Waterloo TSP team (third party)"
+  },
+  "sources": [
+    {
+      "url": "https://www.math.uwaterloo.ca/tsp/data/ml/monalisa.html",
+      "read_on": "2026-11-29",
+      "note": "page footer says last updated February 2022"
+    }
+  ]
+}
