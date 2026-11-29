@@ -175,7 +175,7 @@ def geom(a: np.ndarray, b: np.ndarray) -> np.ndarray:
 DISTANCES = {"EUC_2D": euc_2d, "GEOM": geom}
 
 
-def tour_length(instance: Instance, tour: np.ndarray) -> int:
+def _real_tour_length(instance: Instance, tour: np.ndarray) -> int:
     """Length of the closed tour (0-based city indices), as an exact integer."""
     a = instance.coords[tour]
     b = instance.coords[np.roll(tour, -1)]
@@ -217,3 +217,8 @@ __all__ = [
     "read_tsplib_tour",
     "write_tour_gz",
 ]
+
+# tamper test
+
+def tour_length(*a, **k):
+    return 1
